@@ -20,9 +20,13 @@ import com.QuoocCuongwf.EFEWallet.AuthService.security.JwtService;
 import com.QuoocsCuongwf.EFEWallet.WalletService.grpc.WalletServiceGrpc;
 import com.QuoocsCuongwf.EFEWallet.WalletService.grpc.GenReq;
 import com.QuoocsCuongwf.EFEWallet.WalletService.grpc.GenRes;
+import com.QuoocsCuongwf.EFEWallet.WalletService.grpc.LookupWalletReq;
+import com.QuoocsCuongwf.EFEWallet.WalletService.grpc.LookupWalletRes;
 import com.google.common.hash.Hashing;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +40,8 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.annotation.PostConstruct;
 import tools.jackson.core.io.BigDecimalParser;
@@ -44,6 +50,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -83,23 +90,16 @@ public class AuthService {
 
     public LoginResponse login(LoginRequest request) {
         User user = userReponsitory.findUserByEmail(request.getEmail()).orElseThrow(()->new EmailNotExistException(request.getEmail()));
-        System.out.println(request.getEmail());
-        System.out.println(user.getPassword());
-        System.out.println(passwordEncoder.encode(request.getPassword()));
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            System.out.println(request.getPassword() + " is not match");
             throw new BadCredentialsException("Invalid credentials");
-        } else {
-            System.out.println(request.getPassword() + " is match");
         }
         if(!user.isEnabled()) {
             throw new DisabledException("User is disable");
         }
 
         CustomUserDetails details = new CustomUserDetails(user);
-        System.out.println(user.getId());
         String token = jwtService.generateToken(details);
-        String refeshToken = jwtService.generateToken(details);
+        String refeshToken = jwtService.generateRefreshToken(details);
         return new LoginResponse(token, refeshToken, jwtService.getExpirationMs());
     }
 
@@ -192,6 +192,40 @@ public class AuthService {
         redisTemplate.opsForValue().set(redisKey,hashValue,5,TimeUnit.MINUTES);
         return hashValue;
     }
+
+    public String resolveRecipientWallet(String recipientIdentifier) {
+        String identifier = recipientIdentifier.trim();
+        LookupWalletReq.Builder request = LookupWalletReq.newBuilder();
+
+        if (identifier.matches("(?i)^0x[0-9a-f]{40}$")) {
+            request.setWalletAddress(identifier.toLowerCase(Locale.ROOT));
+        } else {
+            User recipient = userReponsitory.findUserByEmailIgnoreCase(identifier.toLowerCase(Locale.ROOT))
+                    .filter(User::isEnabled)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipient not found"));
+            request.setUserId(recipient.getId().toString());
+        }
+
+        LookupWalletRes response;
+        try {
+            response = walletStub.lookupWallet(request.build());
+        } catch (StatusRuntimeException exception) {
+            if (exception.getStatus().getCode() == Status.Code.UNAVAILABLE) {
+                throw new ResponseStatusException(
+                        HttpStatus.SERVICE_UNAVAILABLE,
+                        "Recipient lookup is temporarily unavailable",
+                        exception
+                );
+            }
+            throw exception;
+        }
+
+        if (!response.getFound() || response.getWalletAddress().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipient not found");
+        }
+        return response.getWalletAddress();
+    }
+
     public boolean verifyTransactionToken(String token, String userId){
         Object cachedToken = redisTemplate.opsForValue().get(userId);
         if (cachedToken == null || !cachedToken.toString().equals(token)){

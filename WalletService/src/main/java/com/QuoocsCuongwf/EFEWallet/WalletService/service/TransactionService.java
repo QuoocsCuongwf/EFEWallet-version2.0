@@ -7,6 +7,7 @@ import com.QuoocsCuongwf.EFEWallet.WalletService.entity.WalletEntity;
 import com.QuoocsCuongwf.EFEWallet.WalletService.enums.TransactionStatus;
 import com.QuoocsCuongwf.EFEWallet.WalletService.enums.TransactionType;
 import com.QuoocsCuongwf.EFEWallet.WalletService.exception.TransactionNotFoundException;
+import com.QuoocsCuongwf.EFEWallet.WalletService.exception.WalletNotFoundException;
 import com.QuoocsCuongwf.EFEWallet.WalletService.payload.KafkaMessage.TransferMessage;
 import com.QuoocsCuongwf.EFEWallet.WalletService.payload.request.TransferRequest;
 import com.QuoocsCuongwf.EFEWallet.WalletService.payload.response.PageResponse;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -53,12 +55,32 @@ public class TransactionService {
             throw new RuntimeException("Verify not successfull");
         }
         UUID fromUserId = SecurityUtils.getCurrentUserId();
-        WalletEntity toWallet = walletRepository.findByWalletAddressForUpdate(request.getToWalletAddress(), WalletStatus.ACTIVATE)
-                .orElseThrow(() -> new RuntimeException("Wallet not found"));
-        UUID toUserId = toWallet.getUserId();
-
-        WalletEntity fromWallet = walletRepository.findByUserIdForUpdate(fromUserId,WalletStatus.ACTIVATE)
+        WalletEntity toWalletSnapshot = walletRepository.findByWalletAddress(request.getToWalletAddress())
+                .orElseThrow(() -> new WalletNotFoundException("Recipient wallet not found"));
+        if (toWalletSnapshot.getWalletStatus() != WalletStatus.ACTIVATE) {
+            throw new WalletNotFoundException("Recipient wallet not found");
+        }
+        WalletEntity fromWalletSnapshot = walletRepository.findByUserId(fromUserId)
                 .orElseThrow(() -> new RuntimeException("Error Wallet tranfer not activate"));
+        UUID toUserId = toWalletSnapshot.getUserId();
+        if (fromWalletSnapshot.getId().equals(toWalletSnapshot.getId())) {
+            throw new IllegalArgumentException("Cannot transfer to the same wallet");
+        }
+
+        List<WalletEntity> lockedWallets = walletRepository.findAllByIdInForUpdate(
+                List.of(fromWalletSnapshot.getId(), toWalletSnapshot.getId()));
+        WalletEntity fromWallet = lockedWallets.stream()
+                .filter(wallet -> wallet.getId().equals(fromWalletSnapshot.getId()))
+                .findFirst().orElseThrow(() -> new RuntimeException("Sender wallet not found"));
+        WalletEntity toWallet = lockedWallets.stream()
+                .filter(wallet -> wallet.getId().equals(toWalletSnapshot.getId()))
+                .findFirst().orElseThrow(() -> new RuntimeException("Recipient wallet not found"));
+        if (toWallet.getWalletStatus() != WalletStatus.ACTIVATE) {
+            throw new WalletNotFoundException("Recipient wallet not found");
+        }
+        if (fromWallet.getWalletStatus() != WalletStatus.ACTIVATE) {
+            throw new RuntimeException("Sender wallet must be active");
+        }
 
         TransactionEntity transaction = TransactionEntity.builder()
                 .fromWallet(fromWallet.getWalletAddress())
@@ -76,11 +98,11 @@ public class TransactionService {
 
         try {
 
-            Boolean isDedit = walletService.debit(
+            walletService.debit(
                     request.getAmount(),
                     fromUserId
             );
-            Boolean isCredit = walletService.credit(
+            walletService.credit(
                     request.getAmount(),
                     request.getToWalletAddress()
             );
@@ -88,7 +110,7 @@ public class TransactionService {
             transactionRepnsitory.save(transaction);
             TransferMessage transferMessage = TransferMessage.builder()
                     .walletSend(transaction.getFromWallet())
-                    .walletRecive(transaction.getFromWallet())
+                    .walletRecive(transaction.getToWallet())
                     .amount(transaction.getAmount())
                     .description(transaction.getDescription())
                     .time(transaction.getUpdatedAt())

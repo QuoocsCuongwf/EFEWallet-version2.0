@@ -9,11 +9,18 @@ import { Label } from "@/components/ui/label"
 import { BrandPanel } from "@/components/brand-panel"
 import { getErrorMessage } from "@/lib/api"
 import { login, getProfile } from "@/lib/services"
-import { setToken, setUser } from "@/lib/auth-storage"
+import { clearToken, setToken, setUser } from "@/lib/auth-storage"
 
 type LoginScreenProps = {
   prefillEmail?: string
-  onLoggedIn: (user: { fullName: string; email: string }) => void
+  onLoggedIn: (user: {
+    fullName: string
+    email: string
+    id: string
+    roles: string[]
+    permissions: string[]
+    enabled: boolean
+  }) => void
   onGoToRegister: () => void
 }
 
@@ -30,19 +37,21 @@ export function LoginScreen({ prefillEmail, onLoggedIn, onGoToRegister }: LoginS
     try {
       const data = await login({ email, password })
       setToken(data.token)
-      // Fetch profile (first/last name) from server if available
-      let fullName = email.split("@")[0]
-      try {
-        const profile = await getProfile()
-        fullName = [profile.data.firstName, profile.data.lastName].filter(Boolean).join(" ") || fullName
-      } catch {
-        // ignore — fallback to email prefix
+      const profile = await getProfile()
+      const fullName = [profile.firstName, profile.lastName].filter(Boolean).join(" ") || email.split("@")[0]
+      const user = {
+        fullName,
+        email: profile.email ?? email,
+        id: profile.id,
+        roles: profile.roles ?? [],
+        permissions: profile.permissions ?? [],
+        enabled: profile.enabled,
       }
-      const user = { fullName, email }
       setUser(user)
       toast.success("Đăng nhập thành công")
       onLoggedIn(user)
     } catch (error) {
+      clearToken()
       toast.error(getErrorMessage(error))
     } finally {
       setLoading(false)

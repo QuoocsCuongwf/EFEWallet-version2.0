@@ -1,10 +1,11 @@
 "use client"
 
 import { ArrowDownLeft, ArrowUpRight, LogOut, Send, Wallet } from "lucide-react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
 
 type DashboardProps = {
-  user: { fullName: string; email: string; walletAddress?: string | null }
+  user: { fullName: string; email: string; walletAddress?: string | null; roles?: string[] }
   balance: number
   transactions: Array<{
     id: string
@@ -53,10 +54,17 @@ export function Dashboard({
             <p className="font-semibold text-foreground">{user.fullName}</p>
           </div>
         </div>
-        <Button variant="ghost" size="sm" onClick={onLogout} className="text-muted-foreground">
-          <LogOut className="h-4 w-4" />
-          Đăng xuất
-        </Button>
+        <div className="flex items-center gap-2">
+          {user.roles?.includes("ADMIN") && (
+            <Link href="/admin" className="rounded-md border px-3 py-2 text-sm hover:bg-muted">
+              Admin Portal
+            </Link>
+          )}
+          <Button variant="ghost" size="sm" onClick={onLogout} className="text-muted-foreground">
+            <LogOut className="h-4 w-4" />
+            Đăng xuất
+          </Button>
+        </div>
       </header>
 
       {/* Balance card */}

@@ -81,9 +81,10 @@ export async function requestWithRetry<T>(
 
 export function getErrorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {
-    const data = error.response?.data as { message?: string; error?: string } | undefined
+    const data = error.response?.data as { message?: string; error?: string; detail?: string } | undefined
     if (data?.message) return data.message
     if (data?.error) return data.error
+    if (data?.detail) return data.detail
     if (error.code === "ECONNABORTED") return "Yêu cầu quá thời gian chờ. Vui lòng thử lại."
     if (!error.response) return "Không thể kết nối tới máy chủ. Kiểm tra kết nối mạng."
     return `Lỗi máy chủ (${error.response.status}).`

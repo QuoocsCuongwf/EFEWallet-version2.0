@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -25,6 +26,8 @@ import java.util.List;
 @AllArgsConstructor
 public class JwtAuthFilter extends OncePerRequestFilter {
     private final JwtUtil jwtUtil;
+    private final RedisTemplate<Object, Object> redisTemplate;
+    private static final String DISABLED_USER_PREFIX = "auth:user-disabled:";
     @Override
     public void doFilterInternal(
             HttpServletRequest request,
@@ -32,14 +35,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
         String header=request.getHeader("Authorization");
-        log.info("Authorization header: {}", request.getHeader("Authorization"));
         if (header != null && header.startsWith("Bearer ")) {
             try {
                 String token = header.substring(7);
-                log.info(token);
                 Claims claims = jwtUtil.parseToken(token);
                 String userId = claims.getSubject();
-                List<String> roles = claims.get("role",List.class);
+                if (Boolean.TRUE.equals(redisTemplate.hasKey(DISABLED_USER_PREFIX + userId))) {
+                    SecurityContextHolder.clearContext();
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Account is disabled");
+                    return;
+                }
+                List<String> roles = claims.get("roles",List.class);
                 List<String> permissions = claims.get("permissions", List.class);
                 List<GrantedAuthority> authorities=new ArrayList<>();
                 if (roles != null) {
@@ -54,16 +60,13 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 }
                 UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                         userId, null, authorities);
-                log.info("Authenticated user: {}", userId);
                 SecurityContextHolder.getContext().setAuthentication(auth);
             } catch (JwtException e) {
                 // Invalid token — don't set authentication, let Spring Security reject it
             }
         }
 
-        log.info("Before filterChain: {}", SecurityContextHolder.getContext().getAuthentication());
         filterChain.doFilter(request, response);
-        log.info("After filterChain");
     }
 }
 

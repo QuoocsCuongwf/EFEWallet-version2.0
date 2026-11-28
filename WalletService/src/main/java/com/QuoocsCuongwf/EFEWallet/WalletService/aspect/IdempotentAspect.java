@@ -22,6 +22,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import tools.jackson.databind.ObjectMapper;
 
 import java.security.InvalidAlgorithmParameterException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -40,7 +42,7 @@ public class IdempotentAspect {
         if (key == null ||key.isBlank() ){
             throw new InvalidAlgorithmParameterException("Missing idemponcy key");
         }
-        String payload = extractRequestBody(joinPoint.getArgs());
+        String payload = joinPoint.getSignature().toLongString() + ":" + extractRequestBody(joinPoint.getArgs());
         String requestHash = DigestUtils.sha256Hex(payload);
         Authentication auth= SecurityContextHolder.getContext().getAuthentication();
         String userId=auth.getName();
@@ -89,12 +91,16 @@ public class IdempotentAspect {
 
     private String extractRequestBody(Object[] args) {
         try {
+            List<Object> requestArguments = new ArrayList<>();
             for (Object arg : args) {
-                if (arg != null && !(arg instanceof ServletRequest) && !(arg instanceof ServletResponse)) {
-                    return objectMapper.writeValueAsString(arg);
+                if (arg != null
+                        && !(arg instanceof ServletRequest)
+                        && !(arg instanceof ServletResponse)
+                        && !(arg instanceof Authentication)) {
+                    requestArguments.add(arg);
                 }
             }
-            return "";
+            return objectMapper.writeValueAsString(requestArguments);
         } catch (Exception e) {
             throw new RuntimeException("Failed to serialize request body", e);
         }

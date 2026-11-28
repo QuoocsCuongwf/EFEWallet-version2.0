@@ -7,6 +7,7 @@ import com.QuoocsCuongwf.EFEWallet.WalletService.exception.IdempotencyException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.Signature;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -72,17 +73,20 @@ class IdempotentAspectTest {
     void shouldReturnCachedResponseWhenExistingSuccessWithSamePayload() throws Throwable {
         String idemKey = "idem-1";
         String userId = "user-1";
-        String payloadJson = "{\"amount\":10}";
-        String payloadHash = DigestUtils.sha256Hex(payloadJson);
+        String operationSignature = "AdminWalletController.deposit(UUID,MoneyRequest)";
+        String payloadJson = "[\"wallet-1\",{\"amount\":10}]";
+        String payloadHash = DigestUtils.sha256Hex(operationSignature + ":" + payloadJson);
         String cachedResponseBody = "{\"ok\":true,\"message\":\"cached\"}";
 
         setRequestHeader(idemKey);
         setAuthenticatedUser(userId);
 
         ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        Object walletId = "wallet-1";
         Object payload = new Object();
-        when(joinPoint.getArgs()).thenReturn(new Object[]{payload});
-        when(objectMapper.writeValueAsString(payload)).thenReturn(payloadJson);
+        when(joinPoint.getArgs()).thenReturn(new Object[]{walletId, payload});
+        when(objectMapper.writeValueAsString(List.of(walletId, payload))).thenReturn(payloadJson);
+        setOperationSignature(joinPoint, operationSignature);
 
         IdempotencyKey existing = IdempotencyKey.builder()
                 .idempotencyKey(idemKey)
@@ -108,20 +112,24 @@ class IdempotentAspectTest {
     void shouldPersistProcessingAndSuccessForNewRequest() throws Throwable {
         String idemKey = "idem-2";
         String userId = "user-2";
-        String payloadJson = "{\"amount\":100}";
+        String operationSignature = "AdminWalletController.deposit(UUID,MoneyRequest)";
+        String payloadJson = "[\"wallet-2\",{\"amount\":100}]";
         List<IdempotencyKey> savedSnapshots = new ArrayList<>();
 
         setRequestHeader(idemKey);
         setAuthenticatedUser(userId);
 
         ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        Object walletId = "wallet-2";
+        Authentication controllerAuthentication = mock(Authentication.class);
         Object payload = new Object();
         ResponseEntity<Map<String, Object>> controllerResponse = ResponseEntity.ok(Map.of("ok", true));
 
-        when(joinPoint.getArgs()).thenReturn(new Object[]{payload});
+        when(joinPoint.getArgs()).thenReturn(new Object[]{walletId, controllerAuthentication, payload});
         when(joinPoint.proceed()).thenReturn(controllerResponse);
-        when(objectMapper.writeValueAsString(payload)).thenReturn(payloadJson);
+        when(objectMapper.writeValueAsString(List.of(walletId, payload))).thenReturn(payloadJson);
         when(objectMapper.writeValueAsString(controllerResponse)).thenReturn("{\"status\":200}");
+        setOperationSignature(joinPoint, operationSignature);
         when(idempotencyKeyRepository.findForUpdate(idemKey, userId)).thenReturn(Optional.empty());
         when(idempotencyKeyRepository.save(any(IdempotencyKey.class))).thenAnswer(invocation -> {
             IdempotencyKey source = invocation.getArgument(0);
@@ -145,23 +153,27 @@ class IdempotentAspectTest {
         assertEquals(IdempotencyStatus.SUCCESS, savedSnapshots.get(1).getStatus());
         assertEquals(idemKey, savedSnapshots.get(1).getIdempotencyKey());
         assertEquals(userId, savedSnapshots.get(1).getUserId());
-        assertEquals(DigestUtils.sha256Hex(payloadJson), savedSnapshots.get(1).getRequestHash());
+        assertEquals(DigestUtils.sha256Hex(operationSignature + ":" + payloadJson),
+                savedSnapshots.get(1).getRequestHash());
     }
 
     @Test
     void shouldThrowOnPayloadMismatchForExistingKey() throws Throwable {
         String idemKey = "idem-3";
         String userId = "user-3";
-        String payloadJson = "{\"amount\":10}";
+        String operationSignature = "AdminWalletController.deposit(UUID,MoneyRequest)";
+        String payloadJson = "[\"wallet-3\",{\"amount\":10}]";
         String differentHash = DigestUtils.sha256Hex("{\"amount\":999}");
 
         setRequestHeader(idemKey);
         setAuthenticatedUser(userId);
 
         ProceedingJoinPoint joinPoint = mock(ProceedingJoinPoint.class);
+        Object walletId = "wallet-3";
         Object payload = new Object();
-        when(joinPoint.getArgs()).thenReturn(new Object[]{payload});
-        when(objectMapper.writeValueAsString(payload)).thenReturn(payloadJson);
+        when(joinPoint.getArgs()).thenReturn(new Object[]{walletId, payload});
+        when(objectMapper.writeValueAsString(List.of(walletId, payload))).thenReturn(payloadJson);
+        setOperationSignature(joinPoint, operationSignature);
 
         IdempotencyKey existing = IdempotencyKey.builder()
                 .idempotencyKey(idemKey)
@@ -195,5 +207,11 @@ class IdempotentAspectTest {
         SecurityContext securityContext = mock(SecurityContext.class);
         when(securityContext.getAuthentication()).thenReturn(authentication);
         SecurityContextHolder.setContext(securityContext);
+    }
+
+    private void setOperationSignature(ProceedingJoinPoint joinPoint, String operationSignature) {
+        Signature signature = mock(Signature.class);
+        when(joinPoint.getSignature()).thenReturn(signature);
+        when(signature.toLongString()).thenReturn(operationSignature);
     }
 }

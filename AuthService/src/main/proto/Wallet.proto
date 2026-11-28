@@ -8,6 +8,7 @@ package com.QuoocsCuongwf.EFEWallet.WalletService.grpc;
 service WalletService{
   rpc Generation(GenReq) returns (GenRes);
   rpc Balance(BalReq) returns (BalRes);
+  rpc LookupWallet(LookupWalletReq) returns (LookupWalletRes);
 }
 
 message GenReq {
@@ -30,4 +31,14 @@ message BalReq {
 message BalRes {
   string balance = 1;
   google.protobuf.Timestamp time = 2;
+}
+
+message LookupWalletReq {
+  string user_id = 1;
+  string wallet_address = 2;
+}
+
+message LookupWalletRes {
+  bool found = 1;
+  string wallet_address = 2;
 }

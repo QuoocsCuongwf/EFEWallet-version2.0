@@ -146,7 +146,15 @@ export async function login(input: { email: string; password: string }) {
 }
 
 export async function getProfile() {
-  const { data } = await api.get<ApiResponse<{ firstName?: string; lastName?: string; email?: string }>>("/api/v1/auth/me")
+  const { data } = await api.get<ApiResponse<{
+    id: string
+    firstName?: string
+    lastName?: string
+    email?: string
+    roles: string[]
+    permissions: string[]
+    enabled: boolean
+  }>>("/api/v1/auth/me")
   return data.data
 }
 
@@ -187,6 +195,18 @@ export type TransferInput = {
   amount: number
   note?: string
   otp: string
+}
+
+export async function resolveTransferRecipient(recipient: string): Promise<string> {
+  const { data } = await api.post<ApiResponse<{ walletAddress: string }>>(
+    "/api/v1/auth/resolve-recipient",
+    { recipient },
+  )
+  const walletAddress = data.data?.walletAddress
+  if (!walletAddress) {
+    throw new Error("Không tìm thấy ví người nhận.")
+  }
+  return walletAddress
 }
 
 /**

@@ -32,10 +32,10 @@ public class JwtAuthFilter extends OncePerRequestFilter {
             if (StringUtils.hasText(jwt) && jwtService.validateToken(jwt) && !jwtService.isBlackList(jwt)){
                 UUID userId=jwtService.getUserIdFromJWT(jwt);
                 User user=userReponsitory.findById(userId).orElse(null);
-                if (user!=null){
+                if (user != null && user.isEnabled()){
                     CustomUserDetails customUserDetails=new CustomUserDetails(user);
                     UsernamePasswordAuthenticationToken
-                            authentication = new UsernamePasswordAuthenticationToken(customUserDetails, null, customUserDetails.getAuthorities());
+                            authentication = new UsernamePasswordAuthenticationToken(customUserDetails, jwt, customUserDetails.getAuthorities());
                     authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(httpServletRequest));
 
                     SecurityContextHolder.getContext().setAuthentication(authentication);

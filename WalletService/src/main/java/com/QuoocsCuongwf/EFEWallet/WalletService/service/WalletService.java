@@ -19,6 +19,7 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -51,7 +52,7 @@ public class WalletService {
         WalletEntity wallet = walletRepository.findByUserIdForUpdate(userId,WalletStatus.ACTIVATE)
                 .orElseThrow(() -> new RuntimeException("Wallet not found"));
         if (wallet.getBalance().compareTo(amount) < 0) {
-            return false;
+            throw new IllegalArgumentException("Insufficient wallet balance");
         }
         wallet.setBalance(wallet.getBalance().subtract(amount));
         walletRepository.save(wallet);
@@ -82,6 +83,19 @@ public class WalletService {
                 .createAt(walletEntity.getCreatedAt())
                 .build();
     }
+
+    public Optional<String> findActiveWalletAddressByUserId(UUID userId) {
+        return walletRepository.findByUserId(userId)
+                .filter(wallet -> wallet.getWalletStatus() == WalletStatus.ACTIVATE)
+                .map(WalletEntity::getWalletAddress);
+    }
+
+    public Optional<String> findActiveWalletAddressByAddress(String walletAddress) {
+        return walletRepository.findByWalletAddress(walletAddress)
+                .filter(wallet -> wallet.getWalletStatus() == WalletStatus.ACTIVATE)
+                .map(WalletEntity::getWalletAddress);
+    }
+
     @Transactional
     public WalletResponse generation (UUID userId) {
         WalletEntity existing = walletRepository.findByUserId(userId).orElse(null);
