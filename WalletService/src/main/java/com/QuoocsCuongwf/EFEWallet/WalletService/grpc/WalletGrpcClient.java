@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class WalletGrpcClient {
     private AuthServiceGrpc.AuthServiceBlockingStub authServiceBlockingStub;
-    @Value("${spring.grpc.client.wallet-service.negotiation-type:plaintext}")
+    @Value("${spring.grpc.client.auth-service.negotiation-type:plaintext}")
     private String negotiationType;
     @Value("${spring.grpc.client.auth-service.address:static://localhost:9091}")
     private String authServiceAddress;

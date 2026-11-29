@@ -9,6 +9,7 @@ import org.springframework.grpc.server.service.GrpcService;
 
 
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.UUID;
 
 
@@ -65,5 +66,40 @@ public class WalletGrpcProvider extends WalletServiceGrpc.WalletServiceImplBase 
 
         responseObserver.onNext(response);
         responseObserver.onCompleted();
+    }
+
+    @Override
+    public void lookupWallet(LookupWalletReq request, StreamObserver<LookupWalletRes> responseObserver) {
+        boolean hasUserId = !request.getUserId().isBlank();
+        boolean hasWalletAddress = !request.getWalletAddress().isBlank();
+        if (hasUserId == hasWalletAddress) {
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT
+                    .withDescription("Specify exactly one wallet lookup key")
+                    .asRuntimeException());
+            return;
+        }
+
+        try {
+            Optional<String> walletAddress = hasUserId
+                    ? walletService.findActiveWalletAddressByUserId(UUID.fromString(request.getUserId()))
+                    : walletService.findActiveWalletAddressByAddress(request.getWalletAddress());
+
+            LookupWalletRes response = LookupWalletRes.newBuilder()
+                    .setFound(walletAddress.isPresent())
+                    .setWalletAddress(walletAddress.orElse(""))
+                    .build();
+            responseObserver.onNext(response);
+            responseObserver.onCompleted();
+        } catch (IllegalArgumentException exception) {
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT
+                    .withDescription("Invalid user ID")
+                    .withCause(exception)
+                    .asRuntimeException());
+        } catch (Exception exception) {
+            responseObserver.onError(io.grpc.Status.INTERNAL
+                    .withDescription("Wallet lookup failed")
+                    .withCause(exception)
+                    .asRuntimeException());
+        }
     }
 }

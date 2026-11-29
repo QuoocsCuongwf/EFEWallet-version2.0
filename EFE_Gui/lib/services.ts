@@ -30,7 +30,23 @@ type LoginData = {
 }
 
 type WalletData = {
+  walletId?: string
   walletAddress?: string
+  status?: string
+  balance?: number | string
+  createAt?: string
+}
+
+export type WalletDetailsData = WalletData
+
+export type UserProfileData = {
+  id: string
+  firstName?: string
+  lastName?: string
+  email?: string
+  roles: string[]
+  permissions: string[]
+  enabled: boolean
 }
 
 type BalanceData = {
@@ -145,8 +161,14 @@ export async function login(input: { email: string; password: string }) {
   return data.data
 }
 
-export async function getProfile() {
-  const { data } = await api.get<ApiResponse<{ firstName?: string; lastName?: string; email?: string }>>("/api/v1/auth/me")
+export async function getProfile(): Promise<UserProfileData> {
+  const { data } = await api.get<ApiResponse<UserProfileData>>("/api/v1/auth/me")
+  return data.data
+}
+
+export async function getWalletDetails(): Promise<WalletDetailsData> {
+  await ensureWalletExists()
+  const { data } = await api.get<ApiResponse<WalletData>>("/api/v1/wallet/")
   return data.data
 }
 
@@ -187,6 +209,18 @@ export type TransferInput = {
   amount: number
   note?: string
   otp: string
+}
+
+export async function resolveTransferRecipient(recipient: string): Promise<string> {
+  const { data } = await api.post<ApiResponse<{ walletAddress: string }>>(
+    "/api/v1/auth/resolve-recipient",
+    { recipient },
+  )
+  const walletAddress = data.data?.walletAddress
+  if (!walletAddress) {
+    throw new Error("Không tìm thấy ví người nhận.")
+  }
+  return walletAddress
 }
 
 /**

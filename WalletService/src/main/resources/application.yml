@@ -48,9 +48,9 @@ spring:
     server:
       port: ${GRPC_PORT:9090}
     client:
-      wallet-service:
-        address: static://localhost:9091
-        negotiation-type: plaintext
+      auth-service:
+        address: ${AUTH_SERVICE_GRPC_ADDRESS:static://localhost:9091}
+        negotiation-type: ${AUTH_SERVICE_GRPC_NEGOTIATION_TYPE:plaintext}
 server:
   port: ${SERVER_PORT:8084}
 

@@ -1,6 +1,7 @@
 package com.QuoocsCuongwf.EFEWallet.WalletService.config;
 
 import com.QuoocsCuongwf.EFEWallet.WalletService.security.JwtAuthFilter;
+import jakarta.servlet.DispatcherType;
 import lombok.AllArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +23,7 @@ public class SecurityConfig {
                 .csrf(csrf->csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(SecurityConstants.PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(SecurityConstants.ADMIN_API + "/**").hasRole("ADMIN")
                         .anyRequest().authenticated())

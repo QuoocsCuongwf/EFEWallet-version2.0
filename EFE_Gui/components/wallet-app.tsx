@@ -1,16 +1,20 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 import { WindowFrame } from "@/components/window-frame"
 import { LoginScreen } from "@/components/auth/login-screen"
 import { RegisterScreen } from "@/components/auth/register-screen"
 import { RegisterOtpScreen } from "@/components/auth/register-otp-screen"
 import { Dashboard } from "@/components/wallet/dashboard"
+import { ProfileScreen } from "@/components/wallet/profile-screen"
+import { ReceiveScreen } from "@/components/wallet/receive-screen"
 import { TransactionDetailScreen } from "@/components/wallet/transaction-detail-screen"
+import { TransactionsScreen } from "@/components/wallet/transactions-screen"
 import { TransferScreen } from "@/components/wallet/transfer-screen"
 import { toast } from "sonner"
 import { getErrorMessage } from "@/lib/api"
-import { clearToken, getToken, getUser, setUser as persistUser } from "@/lib/auth-storage"
+import { clearToken, getToken, getUser, setUser as persistUser, type StoredUser } from "@/lib/auth-storage"
 import {
   getTransactionDetail,
   getTransactionHistory,
@@ -23,10 +27,13 @@ type Screen =
   | "register"
   | "register-otp"
   | "dashboard"
+  | "profile"
+  | "receive"
+  | "transactions"
   | "transfer"
   | "transaction-detail"
 
-type User = { fullName: string; email: string; walletAddress?: string | null }
+type User = StoredUser
 
 type Transaction = {
   id: string
@@ -40,6 +47,7 @@ type Transaction = {
 const INITIAL_BALANCE = 12_500_000
 
 export function WalletApp() {
+  const router = useRouter()
   const [screen, setScreen] = useState<Screen>("login")
   const [user, setCurrentUser] = useState<User | null>(null)
   const [pendingRegister, setPendingRegister] = useState<User | null>(null)
@@ -80,12 +88,16 @@ export function WalletApp() {
     const token = getToken()
     const storedUser = getUser()
     if (!token || !storedUser) return
+    if (storedUser.roles?.includes("ADMIN")) {
+      router.replace("/admin")
+      return
+    }
     setCurrentUser(storedUser)
     setScreen("dashboard")
     void loadWalletSummary(storedUser).catch((error) => {
       toast.error(getErrorMessage(error))
     })
-  }, [])
+  }, [router])
 
   function handleLogout() {
     clearToken()
@@ -118,6 +130,10 @@ export function WalletApp() {
         <LoginScreen
           prefillEmail={pendingRegister?.email}
           onLoggedIn={(u) => {
+            if (u.roles.includes("ADMIN")) {
+              router.replace("/admin")
+              return
+            }
             saveUser(u)
             setScreen("dashboard")
             void loadWalletSummary(u).catch((error) => {
@@ -152,8 +168,35 @@ export function WalletApp() {
           balance={balance}
           transactions={transactions}
           onTransfer={() => setScreen("transfer")}
+          onReceive={() => setScreen("receive")}
+          onOpenProfile={() => setScreen("profile")}
+          onOpenTransactions={() => setScreen("transactions")}
           onViewTransaction={handleOpenTransactionDetail}
           onLogout={handleLogout}
+        />
+      )}
+
+      {screen === "profile" && user && (
+        <ProfileScreen
+          onBack={() => setScreen("dashboard")}
+          onOpenReceive={() => setScreen("receive")}
+        />
+      )}
+
+      {screen === "receive" && user && (
+        <ReceiveScreen
+          user={user}
+          balance={balance}
+          onBack={() => setScreen("dashboard")}
+          onTransfer={() => setScreen("transfer")}
+        />
+      )}
+
+      {screen === "transactions" && user && (
+        <TransactionsScreen
+          transactions={transactions}
+          onBack={() => setScreen("dashboard")}
+          onViewTransaction={handleOpenTransactionDetail}
         />
       )}
 

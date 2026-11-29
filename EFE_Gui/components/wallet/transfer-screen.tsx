@@ -2,11 +2,13 @@
 
 import { useState, type FormEvent } from "react"
 import { v4 as uuidv4 } from "uuid"
-import { ArrowLeft, KeyRound } from "lucide-react"
+import { ArrowLeft, KeyRound, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { getErrorMessage } from "@/lib/api"
+import { resolveTransferRecipient } from "@/lib/services"
 import { TransferOtpModal } from "./transfer-otp-modal"
 
 type TransferScreenProps = {
@@ -31,22 +33,17 @@ export function TransferScreen({ balance, onBack, onCompleted }: TransferScreenP
   const [amountText, setAmountText] = useState("")
   const [note, setNote] = useState("")
   const [modalOpen, setModalOpen] = useState(false)
+  const [resolvingRecipient, setResolvingRecipient] = useState(false)
+  const [recipientWalletAddress, setRecipientWalletAddress] = useState("")
   // Keep one stable key per transfer draft (recipient/amount/note).
   const [idempotencyKey, setIdempotencyKey] = useState("")
   const [draftFingerprint, setDraftFingerprint] = useState("")
 
   const amount = Number(amountText.replace(/\D/g, ""))
 
-  function getDraftFingerprint() {
-    return JSON.stringify({
-      recipient: recipient.trim(),
-      amount,
-      note: note.trim(),
-    })
-  }
-
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (resolvingRecipient) return
     if (!recipient.trim()) {
       toast.error("Vui lòng nhập tài khoản người nhận.")
       return
@@ -59,12 +56,31 @@ export function TransferScreen({ balance, onBack, onCompleted }: TransferScreenP
       toast.error("Số dư không đủ để thực hiện giao dịch.")
       return
     }
-    const nextFingerprint = getDraftFingerprint()
-    if (!idempotencyKey || draftFingerprint !== nextFingerprint) {
-      setIdempotencyKey(uuidv4())
-      setDraftFingerprint(nextFingerprint)
+
+    setResolvingRecipient(true)
+    try {
+      const walletAddress = await resolveTransferRecipient(recipient.trim())
+      const nextFingerprint = JSON.stringify({
+        recipient: walletAddress,
+        amount,
+        note: note.trim(),
+      })
+      const nextIdempotencyKey =
+        !idempotencyKey || draftFingerprint !== nextFingerprint
+          ? uuidv4()
+          : idempotencyKey
+
+      if (nextIdempotencyKey !== idempotencyKey) {
+        setIdempotencyKey(nextIdempotencyKey)
+        setDraftFingerprint(nextFingerprint)
+      }
+      setRecipientWalletAddress(walletAddress)
+      setModalOpen(true)
+    } catch (error) {
+      toast.error(getErrorMessage(error))
+    } finally {
+      setResolvingRecipient(false)
     }
-    setModalOpen(true)
   }
 
   function handleSuccess(transactionId?: string) {
@@ -144,9 +160,18 @@ export function TransferScreen({ balance, onBack, onCompleted }: TransferScreenP
             />
           </div>
 
-          <Button type="submit" className="mt-2 h-12 w-full text-base">
-            <KeyRound className="h-4 w-4" />
-            Xác nhận chuyển tiền
+          <Button type="submit" disabled={resolvingRecipient} className="mt-2 h-12 w-full text-base">
+            {resolvingRecipient ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Đang kiểm tra người nhận...
+              </>
+            ) : (
+              <>
+                <KeyRound className="h-4 w-4" />
+                Xác nhận chuyển tiền
+              </>
+            )}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
             Tài khoản nguồn được xác định tự động từ phiên đăng nhập của bạn.
@@ -158,7 +183,12 @@ export function TransferScreen({ balance, onBack, onCompleted }: TransferScreenP
         <TransferOtpModal
           open={modalOpen}
           idempotencyKey={idempotencyKey}
-          details={{ recipient, amount, note: note.trim() || undefined }}
+          details={{
+            recipient,
+            recipientWalletAddress,
+            amount,
+            note: note.trim() || undefined,
+          }}
           onSuccess={handleSuccess}
           onClose={() => setModalOpen(false)}
         />

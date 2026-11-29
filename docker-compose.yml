@@ -81,28 +81,30 @@ services:
     build:
       context: ./AuthService
     container_name: auth-service
-    env_file:
-      - ./AuthService/.env
     environment:
       DB_HOST: auth-db
       DB_PORT: 5432
       DB_NAME: wallet_auth_db
       DB_USERNAME: wallet
       DB_PASSWORD: wallet123
-      JWT_SECRET: ${JWT_SECRET:QuoocsCuongwf_EFEWalletProject_AuthService_SecretKey_ChangeThisToAtLeast64BytesLong}
+      JWT_SECRET: ${JWT_SECRET:-QuoocsCuongwf_EFEWalletProject_AuthService_SecretKey_ChangeThisToAtLeast64BytesLong}
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-kafka:29092}
       SERVER_PORT: 8083
+      SPRING_GRPC_CLIENT_WALLET_SERVICE_ADDRESS: static://wallet-service:9090
+      APP_ADMIN_BOOTSTRAP_EMAIL: ${ADMIN_BOOTSTRAP_EMAIL:-}
+      APP_ADMIN_BOOTSTRAP_PASSWORD: ${ADMIN_BOOTSTRAP_PASSWORD:-}
     ports:
       - "8083:8083"
     depends_on:
       auth-db:
         condition: service_healthy
+      wallet-service:
+        condition: service_started
 
   wallet-service:
     build:
       context: ./WalletService
     container_name: wallet-service
-    env_file:
-      - ./WalletService/.env
     environment:
       DB_URL: jdbc:postgresql://wallet-db:5432/wallet_service_db
       DB_USERNAME: wallet
@@ -114,9 +116,11 @@ services:
       RABBITMQ_USERNAME: wallet
       RABBITMQ_PASSWORD: wallet123
       RABBITMQ_VHOST: /
-      JWT_SECRET: ${JWT_SECRET:QuoocsCuongwf_EFEWalletProject_AuthService_SecretKey_ChangeThisToAtLeast64BytesLong}
+      KAFKA_BOOTSTRAP: ${KAFKA_BOOTSTRAP:-kafka:29092}
+      JWT_SECRET: ${JWT_SECRET:-QuoocsCuongwf_EFEWalletProject_AuthService_SecretKey_ChangeThisToAtLeast64BytesLong}
       JWT_EXPIRATION_MS: 3600000
       JPA_DDL_AUTO: update
+      SPRING_GRPC_CLIENT_AUTH_SERVICE_ADDRESS: static://auth-service:9091
       SERVER_PORT: 8084
     ports:
       - "8084:8084"

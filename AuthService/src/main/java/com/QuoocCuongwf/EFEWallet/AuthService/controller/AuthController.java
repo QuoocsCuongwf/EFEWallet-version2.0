@@ -4,11 +4,13 @@ import com.QuoocCuongwf.EFEWallet.AuthService.config.SecurityConstants;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.LoginRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.OtpRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.RegisterRequest;
+import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.RecipientResolutionRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.VerifyOtpRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.VerifyTransferOtpRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.response.ApiResponse;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.response.LoginResponse;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.response.RegisterResponse;
+import com.QuoocCuongwf.EFEWallet.AuthService.payload.response.RecipientResolutionResponse;
 import com.QuoocCuongwf.EFEWallet.AuthService.service.AuthService;
 import com.QuoocCuongwf.EFEWallet.AuthService.service.UserService;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.response.UserProfileResponse;
@@ -18,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping(SecurityConstants.AUTH_API)
@@ -100,10 +103,40 @@ public class AuthController {
         return ResponseEntity.ok(successResponse);
     }
 
+    @PostMapping("/resolve-recipient")
+    @PreAuthorize("isFullyAuthenticated()")
+    public ResponseEntity<ApiResponse<RecipientResolutionResponse>> resolveRecipient(
+            @Valid @RequestBody RecipientResolutionRequest request
+    ) {
+        String walletAddress = authService.resolveRecipientWallet(request.recipient());
+        ApiResponse<RecipientResolutionResponse> response = ApiResponse.<RecipientResolutionResponse>builder()
+                .success(true)
+                .message("Recipient resolved")
+                .data(new RecipientResolutionResponse(walletAddress))
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/me")
     public ResponseEntity<ApiResponse<UserProfileResponse>> me() {
         var user = userService.getUserCurrent();
-        UserProfileResponse profile = new UserProfileResponse(user.getFirstName(), user.getLastName(), user.getEmail());
+        var roles = user.getRole().stream()
+                .map(role -> role.getName())
+                .collect(java.util.stream.Collectors.toSet());
+        var permissions = user.getRole().stream()
+                .filter(role -> role.getPermissions() != null)
+                .flatMap(role -> role.getPermissions().stream())
+                .map(permission -> permission.getName())
+                .collect(java.util.stream.Collectors.toSet());
+        UserProfileResponse profile = new UserProfileResponse(
+                user.getId(),
+                user.getFirstName(),
+                user.getLastName(),
+                user.getEmail(),
+                roles,
+                permissions,
+                user.isEnabled()
+        );
         ApiResponse<UserProfileResponse> response = ApiResponse.<UserProfileResponse>builder()
                 .success(true)
                 .message("OK")

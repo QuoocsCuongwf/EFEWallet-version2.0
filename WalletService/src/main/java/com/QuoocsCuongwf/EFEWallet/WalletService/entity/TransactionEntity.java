@@ -18,7 +18,10 @@ import java.util.UUID;
                 @Index(name = "idx_from_user", columnList = "fromUserId"),
                 @Index(name = "idx_to_user", columnList = "toUserId"),
                 @Index(name = "idx_external_tx", columnList = "externalTransactionId"),
-                @Index(name = "idx_idempotency", columnList = "idempotencyKey")
+                @Index(name = "idx_idempotency", columnList = "idempotencyKey"),
+                @Index(name = "idx_transactions_status_type_created", columnList = "status,type,createdAt"),
+                @Index(name = "idx_transactions_created", columnList = "createdAt"),
+                @Index(name = "idx_transactions_type", columnList = "type")
         }
 )
 @Getter
@@ -58,15 +61,21 @@ public class TransactionEntity {
     @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal amount;
 
-    @Column(precision = 19, scale = 4)
+    @Builder.Default
+    @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal fee = BigDecimal.ZERO;
 
-    private String currency;
+    @Builder.Default
+    @Column(length = 3)
+    private String currency = "VND";
 
     @Column(length = 500)
     private String description;
 
     private String externalTransactionId;
+
+    @Column(unique = true)
+    private UUID relatedTransactionId;
 
     @CreationTimestamp
     @Column(updatable = false)

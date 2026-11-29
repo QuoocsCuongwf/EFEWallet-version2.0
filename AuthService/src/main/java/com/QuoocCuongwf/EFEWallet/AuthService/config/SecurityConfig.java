@@ -25,6 +25,7 @@ public class SecurityConfig {
         http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(SecurityConstants.AUTH_API + "/resolve-recipient").authenticated()
                         .requestMatchers(SecurityConstants.AUTH_API + "/**").permitAll()
                         .requestMatchers(SecurityConstants.PUBLIC_ENDPOINTS).permitAll()
                         .requestMatchers(SecurityConstants.ADMIN_API + "/**").hasRole("ADMIN")

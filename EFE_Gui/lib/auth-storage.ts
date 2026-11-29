@@ -6,9 +6,13 @@
 const TOKEN_KEY = "efe_access_token"
 const USER_KEY = "efe_user"
 
-type StoredUser = {
+export type StoredUser = {
   fullName: string
   email: string
+  id?: string
+  roles?: string[]
+  permissions?: string[]
+  enabled?: boolean
   walletAddress?: string | null
 }
 
