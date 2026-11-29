@@ -4,7 +4,7 @@ import axios from "axios"
 import { api, requestWithRetry } from "./api"
 import { getUser } from "./auth-storage"
 
-export type OtpAction = "REGISTER" | "TRANSFER"
+export type OtpAction = "REGISTER" | "TRANSFER" | "FORGOT_PASSWORD"
 
 type ApiResponse<T> = {
   success: boolean
@@ -150,6 +150,15 @@ export async function verifyRegisterOtp(input: { email: string; otp: string }) {
     action: "REGISTER",
     otpCode: input.otp,
   })
+  return data.data
+}
+
+export async function resetPassword(input: {
+  email: string
+  otpCode: string
+  newPassword: string
+}) {
+  const { data } = await api.post<ApiResponse<void>>("/api/v1/auth/reset-password", input)
   return data.data
 }
 
