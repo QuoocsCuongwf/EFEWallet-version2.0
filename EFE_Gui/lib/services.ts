@@ -30,7 +30,23 @@ type LoginData = {
 }
 
 type WalletData = {
+  walletId?: string
   walletAddress?: string
+  status?: string
+  balance?: number | string
+  createAt?: string
+}
+
+export type WalletDetailsData = WalletData
+
+export type UserProfileData = {
+  id: string
+  firstName?: string
+  lastName?: string
+  email?: string
+  roles: string[]
+  permissions: string[]
+  enabled: boolean
 }
 
 type BalanceData = {
@@ -145,16 +161,14 @@ export async function login(input: { email: string; password: string }) {
   return data.data
 }
 
-export async function getProfile() {
-  const { data } = await api.get<ApiResponse<{
-    id: string
-    firstName?: string
-    lastName?: string
-    email?: string
-    roles: string[]
-    permissions: string[]
-    enabled: boolean
-  }>>("/api/v1/auth/me")
+export async function getProfile(): Promise<UserProfileData> {
+  const { data } = await api.get<ApiResponse<UserProfileData>>("/api/v1/auth/me")
+  return data.data
+}
+
+export async function getWalletDetails(): Promise<WalletDetailsData> {
+  await ensureWalletExists()
+  const { data } = await api.get<ApiResponse<WalletData>>("/api/v1/wallet/")
   return data.data
 }
 
