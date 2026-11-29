@@ -4,6 +4,7 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { WindowFrame } from "@/components/window-frame"
 import { LoginScreen } from "@/components/auth/login-screen"
+import { ForgotPasswordScreen } from "@/components/auth/forgot-password-screen"
 import { RegisterScreen } from "@/components/auth/register-screen"
 import { RegisterOtpScreen } from "@/components/auth/register-otp-screen"
 import { Dashboard } from "@/components/wallet/dashboard"
@@ -24,6 +25,7 @@ import {
 
 type Screen =
   | "login"
+  | "forgot-password"
   | "register"
   | "register-otp"
   | "dashboard"
@@ -141,6 +143,20 @@ export function WalletApp() {
             })
           }}
           onGoToRegister={() => setScreen("register")}
+          onGoToForgotPassword={() => setScreen("forgot-password")}
+        />
+      )}
+
+      {screen === "forgot-password" && (
+        <ForgotPasswordScreen
+          onSuccess={(resetEmail) => {
+            setPendingRegister({
+              fullName: resetEmail.split("@")[0],
+              email: resetEmail,
+            })
+            setScreen("login")
+          }}
+          onBackToLogin={() => setScreen("login")}
         />
       )}
 
