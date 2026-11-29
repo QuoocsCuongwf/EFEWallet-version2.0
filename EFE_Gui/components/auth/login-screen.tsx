@@ -22,9 +22,15 @@ type LoginScreenProps = {
     enabled: boolean
   }) => void
   onGoToRegister: () => void
+  onGoToForgotPassword: () => void
 }
 
-export function LoginScreen({ prefillEmail, onLoggedIn, onGoToRegister }: LoginScreenProps) {
+export function LoginScreen({
+  prefillEmail,
+  onLoggedIn,
+  onGoToRegister,
+  onGoToForgotPassword,
+}: LoginScreenProps) {
   const [email, setEmail] = useState(prefillEmail ?? "")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
@@ -83,7 +89,16 @@ export function LoginScreen({ prefillEmail, onLoggedIn, onGoToRegister }: LoginS
             </div>
 
             <div className="flex flex-col gap-2">
-              <Label htmlFor="login-password">Mật khẩu</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="login-password">Mật khẩu</Label>
+                <button
+                  type="button"
+                  onClick={onGoToForgotPassword}
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  Quên mật khẩu?
+                </button>
+              </div>
               <div className="relative">
                 <Input
                   id="login-password"

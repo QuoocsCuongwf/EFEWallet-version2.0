@@ -5,6 +5,7 @@ import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.LoginRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.OtpRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.RegisterRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.RecipientResolutionRequest;
+import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.ResetPasswordRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.VerifyOtpRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.request.VerifyTransferOtpRequest;
 import com.QuoocCuongwf.EFEWallet.AuthService.payload.response.ApiResponse;
@@ -101,6 +102,16 @@ public class AuthController {
                 .message("Xác thực giao dịch thành công.")
                 .build();
         return ResponseEntity.ok(successResponse);
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<Void>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request.getEmail(), request.getOtpCode(), request.getNewPassword());
+        ApiResponse<Void> response = ApiResponse.<Void>builder()
+                .success(true)
+                .message("Đặt lại mật khẩu thành công. Vui lòng đăng nhập lại.")
+                .build();
+        return ResponseEntity.ok(response);
     }
 
     @PostMapping("/resolve-recipient")

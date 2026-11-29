@@ -24,6 +24,7 @@ public final class SecurityConstants {
 
     public static final String ACTION_REG = "REGISTER";
     public static final String ACTION_CHANGE_PASSWORD = "CHANGE PASSWORD";
+    public static final String ACTION_FORGOT_PASSWORD = "FORGOT_PASSWORD";
     public static final String ACTION_TRANSFER = "TRANSFER";
     public static final String ACTION_CHANGE_INFO = "CHANGE INFO";
 

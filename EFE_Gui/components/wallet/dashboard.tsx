@@ -16,6 +16,7 @@ type DashboardProps = {
     direction: "IN" | "OUT"
   }>
   onTransfer: () => void
+  onDeposit: () => void
   onReceive: () => void
   onOpenProfile: () => void
   onOpenTransactions: () => void
@@ -34,6 +35,7 @@ export function Dashboard({
   balance,
   transactions,
   onTransfer,
+  onDeposit,
   onReceive,
   onOpenProfile,
   onOpenTransactions,
@@ -93,12 +95,16 @@ export function Dashboard({
       </div>
 
       {/* Actions */}
-      <div className="mt-6 grid grid-cols-3 gap-3">
-        <Button onClick={onTransfer} className="h-12 text-sm">
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Button onClick={onDeposit} className="h-12 text-sm">
+          <ArrowDownLeft className="h-4 w-4" />
+          Nạp tiền
+        </Button>
+        <Button onClick={onTransfer} variant="secondary" className="h-12 text-sm">
           <Send className="h-4 w-4" />
           Chuyển tiền
         </Button>
-        <Button variant="secondary" onClick={onReceive} className="h-12 text-sm">
+        <Button variant="outline" onClick={onReceive} className="h-12 text-sm">
           <QrCode className="h-4 w-4" />
           Nhận tiền
         </Button>

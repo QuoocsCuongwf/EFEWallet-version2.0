@@ -4,7 +4,29 @@ import axios from "axios"
 import { api, requestWithRetry } from "./api"
 import { getUser } from "./auth-storage"
 
-export type OtpAction = "REGISTER" | "TRANSFER"
+export type OtpAction = "REGISTER" | "TRANSFER" | "FORGOT_PASSWORD"
+
+export type PaymentProvider = "MOMO" | "VNPAY" | "STRIPE"
+
+export type DepositInitData = {
+  transactionId: string
+  orderId: string
+  provider: PaymentProvider
+  amount: number
+  status: string
+  payUrl: string
+  message: string
+}
+
+export type PaymentVerifyResult = {
+  transactionId: string
+  orderId: string
+  provider: string
+  amount: number
+  status: string
+  success: boolean
+  message: string
+}
 
 type ApiResponse<T> = {
   success: boolean
@@ -153,6 +175,15 @@ export async function verifyRegisterOtp(input: { email: string; otp: string }) {
   return data.data
 }
 
+export async function resetPassword(input: {
+  email: string
+  otpCode: string
+  newPassword: string
+}) {
+  const { data } = await api.post<ApiResponse<void>>("/api/v1/auth/reset-password", input)
+  return data.data
+}
+
 export async function login(input: { email: string; password: string }) {
   const { data } = await api.post<ApiResponse<LoginData>>(
     "/api/v1/auth/login",
@@ -203,6 +234,21 @@ export async function getWalletSummary(): Promise<{ walletAddress: string | null
 }
 
 // ---------------- Wallet ----------------
+
+export async function initiateDeposit(input: {
+  amount: number
+  provider: PaymentProvider
+  description?: string
+}): Promise<DepositInitData> {
+  const { data } = await api.post<ApiResponse<DepositInitData>>("/api/v1/wallet/deposit", input)
+  return data.data
+}
+
+export async function verifyPaymentReturn(queryString: string): Promise<PaymentVerifyResult> {
+  const qs = queryString.startsWith("?") ? queryString : `?${queryString}`
+  const { data } = await api.get<ApiResponse<PaymentVerifyResult>>(`/api/payments/verify${qs}`)
+  return data.data
+}
 
 export type TransferInput = {
   recipient: string

@@ -46,6 +46,9 @@ public class OtpService {
                 throw new RuntimeException("email not match or register timeout");
             }
 
+        } else if (action.equals(SecurityConstants.ACTION_FORGOT_PASSWORD)) {
+            userReponsitory.findUserByEmailIgnoreCase(identifier.trim())
+                    .orElseThrow(() -> new EmailNotExistException(identifier));
         } else {
             User user = userReponsitory.findUserByEmail(identifier)
                     .orElseThrow(()-> new EmailNotExistException(identifier));

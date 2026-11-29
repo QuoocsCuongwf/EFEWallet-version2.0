@@ -234,6 +234,16 @@ public class AuthService {
         redisTemplate.delete(userId);
         return true;
     }
+    @Transactional
+    public void resetPassword(String email, String otpCode, String newPassword) {
+        String normalizedEmail = email.trim();
+        otpService.verifyOtp(normalizedEmail, SecurityConstants.ACTION_FORGOT_PASSWORD, otpCode);
+        User user = userReponsitory.findUserByEmailIgnoreCase(normalizedEmail)
+                .orElseThrow(() -> new EmailNotExistException(normalizedEmail));
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userReponsitory.save(user);
+    }
+
     public void logout(){
        String token=jwtService.getAccessToken();
         jwtService.addBlackListToken(token);

@@ -17,7 +17,7 @@ spring:
             - id: wallet-service
               uri: ${WALLET_SERVICE_URL:http://localhost:8084}
               predicates:
-                - Path=/api/v1/wallet/**,/api/v1/admin/wallet/**
+                - Path=/api/v1/wallet/**,/api/v1/admin/wallet/**,/api/payments/**
 
 app:
   cors:
