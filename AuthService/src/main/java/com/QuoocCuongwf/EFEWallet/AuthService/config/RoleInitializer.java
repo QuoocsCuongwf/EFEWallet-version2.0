@@ -60,8 +60,8 @@ public class RoleInitializer implements ApplicationRunner {
                 .collect(Collectors.toMap(Permissions::getName, Function.identity()));
 
         initializeRole("USER", USER_ROLE_ID,
-                USER_PERMISSIONS.stream().map(permissions::get).collect(Collectors.toSet()));
-        Roles adminRole = initializeRole("ADMIN", ADMIN_ROLE_ID, Set.copyOf(permissions.values()));
+                USER_PERMISSIONS.stream().map(permissions::get).collect(Collectors.toCollection(HashSet::new)));
+        Roles adminRole = initializeRole("ADMIN", ADMIN_ROLE_ID, new HashSet<>(permissions.values()));
         bootstrapAdministrator(adminRole);
     }
 
@@ -70,11 +70,11 @@ public class RoleInitializer implements ApplicationRunner {
             Roles created = new Roles();
             created.setId(id);
             created.setName(name);
-            created.setPermissions(defaultPermissions);
+            created.setPermissions(new HashSet<>(defaultPermissions));
             return created;
         });
         if (role.getPermissions() == null || role.getPermissions().isEmpty()) {
-            role.setPermissions(defaultPermissions);
+            role.setPermissions(new HashSet<>(defaultPermissions));
         }
         return rolesRepository.save(role);
     }
@@ -106,7 +106,7 @@ public class RoleInitializer implements ApplicationRunner {
                 .firstName("System")
                 .lastName("Administrator")
                 .enabled(true)
-                .role(Set.of(adminRole))
+                .role(new HashSet<>(Set.of(adminRole)))
                 .build();
         userRepository.save(user);
     }
