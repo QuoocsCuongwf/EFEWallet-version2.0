@@ -1,6 +1,6 @@
 "use client"
 
-import { ArrowDownLeft, ArrowUpRight, LogOut, Send, Wallet } from "lucide-react"
+import { ArrowDownLeft, ArrowUpRight, History, LogOut, QrCode, Send, User, Wallet } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 
@@ -16,6 +16,9 @@ type DashboardProps = {
     direction: "IN" | "OUT"
   }>
   onTransfer: () => void
+  onReceive: () => void
+  onOpenProfile: () => void
+  onOpenTransactions: () => void
   onViewTransaction: (id: string) => void
   onLogout: () => void
 }
@@ -31,6 +34,9 @@ export function Dashboard({
   balance,
   transactions,
   onTransfer,
+  onReceive,
+  onOpenProfile,
+  onOpenTransactions,
   onViewTransaction,
   onLogout,
 }: DashboardProps) {
@@ -60,6 +66,10 @@ export function Dashboard({
               Admin Portal
             </Link>
           )}
+          <Button variant="outline" size="sm" onClick={onOpenProfile}>
+            <User className="h-4 w-4" />
+            Hồ sơ
+          </Button>
           <Button variant="ghost" size="sm" onClick={onLogout} className="text-muted-foreground">
             <LogOut className="h-4 w-4" />
             Đăng xuất
@@ -83,20 +93,33 @@ export function Dashboard({
       </div>
 
       {/* Actions */}
-      <div className="mt-6 grid grid-cols-2 gap-4">
-        <Button onClick={onTransfer} className="h-12 text-base">
+      <div className="mt-6 grid grid-cols-3 gap-3">
+        <Button onClick={onTransfer} className="h-12 text-sm">
           <Send className="h-4 w-4" />
           Chuyển tiền
         </Button>
-        <Button variant="secondary" className="h-12 text-base" disabled>
-          <ArrowDownLeft className="h-4 w-4" />
-          Nạp tiền
+        <Button variant="secondary" onClick={onReceive} className="h-12 text-sm">
+          <QrCode className="h-4 w-4" />
+          Nhận tiền
+        </Button>
+        <Button variant="outline" onClick={onOpenTransactions} className="h-12 text-sm">
+          <History className="h-4 w-4" />
+          Lịch sử
         </Button>
       </div>
 
       {/* Recent transactions */}
       <section className="mt-8">
-        <h3 className="text-sm font-semibold text-foreground">Giao dịch gần đây</h3>
+        <div className="flex items-center justify-between">
+          <h3 className="text-sm font-semibold text-foreground">Giao dịch gần đây</h3>
+          <button
+            type="button"
+            onClick={onOpenTransactions}
+            className="text-xs font-semibold text-primary hover:underline"
+          >
+            Xem tất cả
+          </button>
+        </div>
         {transactions.length === 0 ? (
           <p className="mt-4 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
             Chưa có giao dịch nào.
