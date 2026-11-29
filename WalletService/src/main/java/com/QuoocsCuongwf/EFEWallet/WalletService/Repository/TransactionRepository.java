@@ -47,6 +47,10 @@ public interface TransactionRepository extends JpaRepository<TransactionEntity, 
     @Query("SELECT t FROM TransactionEntity t WHERE t.id = :id")
     Optional<TransactionEntity> findByIdForUpdate(@Param("id") UUID id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM TransactionEntity t WHERE t.externalTransactionId = :externalId")
+    Optional<TransactionEntity> findByExternalTransactionIdForUpdate(@Param("externalId") String externalId);
+
     long countByStatus(TransactionStatus status);
 
     long countByType(TransactionType type);
