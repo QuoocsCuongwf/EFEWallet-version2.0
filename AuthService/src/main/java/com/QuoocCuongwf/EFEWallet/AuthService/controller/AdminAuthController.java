@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -296,18 +297,18 @@ public class AdminAuthController {
         if (roles.size() != ids.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more roles do not exist");
         }
-        return Set.copyOf(roles);
+        return new HashSet<>(roles);
     }
 
     private Set<Permissions> resolvePermissions(Set<UUID> permissionIds) {
         if (permissionIds == null || permissionIds.isEmpty()) {
-            return Set.of();
+            return new HashSet<>();
         }
         List<Permissions> permissions = permissionsRepository.findAllById(permissionIds);
         if (permissions.size() != permissionIds.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "One or more permissions do not exist");
         }
-        return Set.copyOf(permissions);
+        return new HashSet<>(permissions);
     }
 
     private UserView toUserView(User user) {
