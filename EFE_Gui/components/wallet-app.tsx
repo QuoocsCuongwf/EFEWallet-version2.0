@@ -7,7 +7,10 @@ import { LoginScreen } from "@/components/auth/login-screen"
 import { RegisterScreen } from "@/components/auth/register-screen"
 import { RegisterOtpScreen } from "@/components/auth/register-otp-screen"
 import { Dashboard } from "@/components/wallet/dashboard"
+import { ProfileScreen } from "@/components/wallet/profile-screen"
+import { ReceiveScreen } from "@/components/wallet/receive-screen"
 import { TransactionDetailScreen } from "@/components/wallet/transaction-detail-screen"
+import { TransactionsScreen } from "@/components/wallet/transactions-screen"
 import { TransferScreen } from "@/components/wallet/transfer-screen"
 import { toast } from "sonner"
 import { getErrorMessage } from "@/lib/api"
@@ -24,6 +27,9 @@ type Screen =
   | "register"
   | "register-otp"
   | "dashboard"
+  | "profile"
+  | "receive"
+  | "transactions"
   | "transfer"
   | "transaction-detail"
 
@@ -162,8 +168,35 @@ export function WalletApp() {
           balance={balance}
           transactions={transactions}
           onTransfer={() => setScreen("transfer")}
+          onReceive={() => setScreen("receive")}
+          onOpenProfile={() => setScreen("profile")}
+          onOpenTransactions={() => setScreen("transactions")}
           onViewTransaction={handleOpenTransactionDetail}
           onLogout={handleLogout}
+        />
+      )}
+
+      {screen === "profile" && user && (
+        <ProfileScreen
+          onBack={() => setScreen("dashboard")}
+          onOpenReceive={() => setScreen("receive")}
+        />
+      )}
+
+      {screen === "receive" && user && (
+        <ReceiveScreen
+          user={user}
+          balance={balance}
+          onBack={() => setScreen("dashboard")}
+          onTransfer={() => setScreen("transfer")}
+        />
+      )}
+
+      {screen === "transactions" && user && (
+        <TransactionsScreen
+          transactions={transactions}
+          onBack={() => setScreen("dashboard")}
+          onViewTransaction={handleOpenTransactionDetail}
         />
       )}
 
